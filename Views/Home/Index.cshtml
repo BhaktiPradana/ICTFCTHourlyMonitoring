@@ -1,0 +1,719 @@
+@{
+    ViewData["Title"] = "Daily Monitoring";
+}
+
+<div class="container-fluid px-4 py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Daily Production Monitoring</h2>
+            <p class="text-muted mb-0 small">Real-time ICT & FCT hourly output, yield analytics, and root-cause tracking</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span id="lastRefresh" class="small text-muted font-mono me-2">Syncing...</span>
+            <button id="btnRefreshNow" class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" onclick="manualRefresh()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+            </button>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="kpi-label">ICT Output Today</div>
+                    <div class="kpi-value font-mono text-info" id="kpiIctOutput">0</div>
+                </div>
+                <div class="kpi-icon bg-info bg-opacity-10 text-info"><i class="bi bi-cpu-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="kpi-label">FCT Output Today</div>
+                    <div class="kpi-value font-mono text-success" id="kpiFctOutput">0</div>
+                </div>
+                <div class="kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-check-circle-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="kpi-label">Today ICT Yield</div>
+                    <div class="kpi-value font-mono text-primary" id="kpiIctYield">0.0%</div>
+                </div>
+                <div class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-graph-up-arrow"></i></div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="kpi-label">Today FCT Yield</div>
+                    <div class="kpi-value font-mono text-warning" id="kpiFctYield">0.0%</div>
+                </div>
+                <div class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-shield-check"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-12">
+            <div class="glass-card">
+                <div class="header-gradient-dark text-white px-4 py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-bar-chart-line-fill me-2"></i>Annual Final Yield Summary (12-Month Trend)</h6>
+                    <span class="badge bg-white bg-opacity-10 text-white fw-normal">ICT vs FCT Avg Yield %</span>
+                </div>
+                <div class="p-4">
+                    <div style="height: 290px;">
+                        <canvas id="chartAnnualYield"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-xl-6">
+            <div class="glass-card h-100">
+                <div class="header-gradient-ict text-white px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-cpu-fill me-2"></i>ICT STATION (LIVE TODAY)</h6>
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-sm btn-light rounded-pill px-3 py-1 fw-semibold" onclick="exportToExcel('ICT')">
+                            <i class="bi bi-file-earmark-excel-fill text-success me-1"></i> Export
+                        </button>
+                        <select id="filterIctRwo" class="chart-filter" onchange="refreshIctChart()"></select>
+                    </div>
+                </div>
+                <div class="p-4">
+                    <div style="height: 230px;" class="mb-3">
+                        <canvas id="chartICT"></canvas>
+                    </div>
+                    <div class="table-responsive" style="max-height: 220px;">
+                        <table class="table table-sm table-hover align-middle mb-0" id="tableICT">
+                            <thead class="sticky-thead">
+                                <tr><th>Hour Range</th><th class="text-center">Actual Output</th><th class="text-end">Trend</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-6">
+            <div class="glass-card h-100">
+                <div class="header-gradient-fct text-white px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-check-circle-fill me-2"></i>FCT STATION (LIVE TODAY)</h6>
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-sm btn-light rounded-pill px-3 py-1 fw-semibold" onclick="exportToExcel('FCT')">
+                            <i class="bi bi-file-earmark-excel-fill text-success me-1"></i> Export
+                        </button>
+                        <select id="filterFctRwo" class="chart-filter" onchange="refreshFctChart()"></select>
+                    </div>
+                </div>
+                <div class="p-4">
+                    <div style="height: 230px;" class="mb-3">
+                        <canvas id="chartFCT"></canvas>
+                    </div>
+                    <div class="table-responsive" style="max-height: 220px;">
+                        <table class="table table-sm table-hover align-middle mb-0" id="tableFCT">
+                            <thead class="sticky-thead">
+                                <tr><th>Hour Range</th><th class="text-center">Actual Output</th><th class="text-end">Trend</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-6">
+            <div class="glass-card">
+                <div class="header-gradient-dark text-white px-4 py-3 d-flex justify-content-between align-items-center gap-2">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-cpu me-2"></i>ICT Production Summary</h6>
+                    <input type="text" id="searchSummaryICT" class="form-control form-control-sm" style="max-width: 190px;" placeholder="Filter RWO / Date..." oninput="filterSummaryTable('tableSummaryICT', this.value)" />
+                </div>
+                <div class="scrollable-card-body">
+                    <table class="table table-hover align-middle mb-0" id="tableSummaryICT">
+                        <thead class="sticky-thead">
+                            <tr>
+                                <th class="ps-3">Date</th>
+                                <th>RWO</th>
+                                <th class="text-center">Pass</th>
+                                <th class="text-center">Fail</th>
+                                <th class="text-center">FPY %</th>
+                                <th class="text-center">Final Yield %</th>
+                                <th class="text-center">PPM</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-6">
+            <div class="glass-card">
+                <div class="header-gradient-dark text-white px-4 py-3 d-flex justify-content-between align-items-center gap-2">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-shield-check me-2"></i>FCT Production Summary</h6>
+                    <input type="text" id="searchSummaryFCT" class="form-control form-control-sm" style="max-width: 190px;" placeholder="Filter RWO / Date..." oninput="filterSummaryTable('tableSummaryFCT', this.value)" />
+                </div>
+                <div class="scrollable-card-body">
+                    <table class="table table-hover align-middle mb-0" id="tableSummaryFCT">
+                        <thead class="sticky-thead">
+                            <tr>
+                                <th class="ps-3">Date</th>
+                                <th>RWO</th>
+                                <th class="text-center">Pass</th>
+                                <th class="text-center">Fail</th>
+                                <th class="text-center">FPY %</th>
+                                <th class="text-center">Final Yield %</th>
+                                <th class="text-center">PPM</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="rwoDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-light border-bottom flex-column align-items-start">
+                <div class="d-flex justify-content-between align-items-center w-100">
+                    <h5 class="modal-title fw-bold" id="modalTitle">RWO Test History</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="mt-2 w-100">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div class="small">
+                            <div class="fw-bold text-primary">Model: <span id="lblProjectModel" class="text-dark">-</span></div>
+                            <div class="text-muted">Desc: <span id="lblProjectDesc" class="text-dark">-</span></div>
+                        </div>
+                        <button id="btnManualInput" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="toggleManualModelForm()">
+                            <i class="bi bi-pencil-square me-1"></i> Register Model
+                        </button>
+                    </div>
+                    <div id="manualModelForm" class="mt-2 p-2 border rounded-3 bg-white" style="display:none;">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-4">
+                                <input type="text" id="txtNewModelName" class="form-control form-control-sm" placeholder="Model Name (e.g. AFG...)" />
+                            </div>
+                            <div class="col-md-6">
+                                <input type="text" id="txtNewModelDesc" class="form-control form-control-sm" placeholder="Full Description" />
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-sm btn-success w-100" onclick="submitManualModel()">Save</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-body p-0" style="max-height: 480px; overflow-y: auto;">
+                <table class="table table-hover align-middle mb-0" id="tableDetailRWO">
+                    <thead class="sticky-thead">
+                        <tr>
+                            <th class="ps-3">Serial Number</th>
+                            <th>Last Posted</th>
+                            <th class="text-center">1st</th>
+                            <th class="text-center">2nd</th>
+                            <th class="text-center">3rd</th>
+                        </tr>
+                    </thead>
+                    <tbody class="small"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="failDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-danger text-white border-0">
+                <h5 class="modal-title fw-bold" id="failModalTitle">Root Cause Analysis</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0" style="max-height: 540px; overflow-y: auto;">
+                <table class="table table-hover align-middle mb-0" id="tableFailDetail">
+                    <thead class="sticky-thead">
+                        <tr>
+                            <th class="ps-3">Serial Number</th>
+                            <th>Operator</th>
+                            <th>Timestamp</th>
+                            <th style="min-width: 320px;">Root Cause / Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody class="small"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        let ictChart, fctChart, annualChart;
+        let rawIctData = [], rawFctData = [];
+
+        function getChartGridColor() {
+            return document.documentElement.getAttribute('data-theme') === 'dark'
+                ? 'rgba(148, 163, 184, 0.14)'
+                : 'rgba(15, 23, 42, 0.06)';
+        }
+
+        function getChartTextColor() {
+            return document.documentElement.getAttribute('data-theme') === 'dark' ? '#94a3b8' : '#64748b';
+        }
+
+        function initCharts() {
+            const baseOptions = () => ({
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: getChartGridColor() }, ticks: { color: getChartTextColor() } },
+                    x: { grid: { display: false }, ticks: { color: getChartTextColor() } }
+                }
+            });
+
+            annualChart = new Chart(document.getElementById('chartAnnualYield'), {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'ICT Avg Yield (%)', data: [], backgroundColor: 'rgba(14, 165, 233, 0.8)', borderRadius: 8 },
+                        { label: 'FCT Avg Yield (%)', data: [], backgroundColor: 'rgba(16, 185, 129, 0.8)', borderRadius: 8 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: getChartTextColor() } } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: { color: getChartGridColor() },
+                            ticks: { color: getChartTextColor() },
+                            title: { display: true, text: 'Yield (%)', color: getChartTextColor() }
+                        },
+                        x: { grid: { display: false }, ticks: { color: getChartTextColor() } }
+                    }
+                }
+            });
+
+            ictChart = new Chart(document.getElementById('chartICT'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'ICT Output',
+                        borderColor: '#0284c7',
+                        backgroundColor: 'rgba(14, 165, 233, 0.14)',
+                        borderWidth: 3,
+                        pointRadius: 4,
+                        fill: true,
+                        tension: 0.35
+                    }]
+                },
+                options: baseOptions()
+            });
+
+            fctChart = new Chart(document.getElementById('chartFCT'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'FCT Output',
+                        borderColor: '#059669',
+                        backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                        borderWidth: 3,
+                        pointRadius: 4,
+                        fill: true,
+                        tension: 0.35
+                    }]
+                },
+                options: baseOptions()
+            });
+        }
+
+        window.addEventListener('themeChanged', () => {
+            const grid = getChartGridColor();
+            const text = getChartTextColor();
+            [ictChart, fctChart, annualChart].forEach(c => {
+                if (!c) return;
+                if (c.options.scales?.y) {
+                    c.options.scales.y.grid.color = grid;
+                    c.options.scales.y.ticks.color = text;
+                }
+                if (c.options.scales?.x) {
+                    c.options.scales.x.ticks.color = text;
+                }
+                if (c.options.plugins?.legend?.labels) {
+                    c.options.plugins.legend.labels.color = text;
+                }
+                c.update('none');
+            });
+        });
+
+        function populateFilter(data, selectId) {
+            const select = $(`#${selectId}`);
+            const currentVal = select.val();
+            const uniqueRwos = [...new Set(data.map(d => d.rwo).filter(Boolean))];
+            let options = '<option value="ALL">ALL RWO</option>';
+            uniqueRwos.forEach(rwo => {
+                const safe = escapeHtml(rwo);
+                options += `<option value="${safe}">${safe}</option>`;
+            });
+            select.html(options);
+            if (currentVal && uniqueRwos.includes(currentVal)) select.val(currentVal);
+        }
+
+        function refreshIctChart() { processChart(rawIctData, ictChart, '#tableICT tbody', $('#filterIctRwo').val()); }
+        function refreshFctChart() { processChart(rawFctData, fctChart, '#tableFCT tbody', $('#filterFctRwo').val()); }
+
+        function processChart(dataList, chart, tableSelector, filterRwo = 'ALL') {
+            const tbody = $(tableSelector);
+            if (!dataList || dataList.length === 0) {
+                tbody.html('<tr><td colspan="3" class="text-center text-muted py-3 small">No production data today</td></tr>');
+                chart.data.labels = [];
+                chart.data.datasets[0].data = [];
+                chart.update();
+                return;
+            }
+
+            const filtered = filterRwo === 'ALL' ? dataList : dataList.filter(d => d.rwo === filterRwo);
+            const hourlyMap = {};
+            filtered.forEach(d => {
+                const hr = parseInt(d.hour, 10);
+                if (!Number.isNaN(hr)) {
+                    hourlyMap[hr] = (hourlyMap[hr] || 0) + (parseInt(d.count, 10) || 0);
+                }
+            });
+
+            const sortedHours = Object.keys(hourlyMap).map(Number).sort((a, b) => a - b);
+            if (sortedHours.length === 0) {
+                tbody.html('<tr><td colspan="3" class="text-center text-muted py-2 small">No valid hourly data</td></tr>');
+                return;
+            }
+
+            const labels = sortedHours.map(h => `${String(h).padStart(2, '0')}:00`);
+            const values = sortedHours.map(h => hourlyMap[h]);
+            chart.data.labels = labels;
+            chart.data.datasets[0].data = values;
+            chart.update();
+
+            tbody.html(sortedHours.map((hr, i) => {
+                const curr = values[i];
+                const prev = i > 0 ? values[i - 1] : curr;
+                let trend = '<i class="bi bi-dash-lg text-secondary"></i>';
+                if (curr > prev) trend = '<i class="bi bi-graph-up-arrow text-success"></i>';
+                else if (curr < prev) trend = '<i class="bi bi-graph-down-arrow text-danger"></i>';
+                const range = `${String(hr).padStart(2, '0')}:00 - ${String(hr + 1).padStart(2, '0')}:00`;
+                return `
+                    <tr>
+                        <td class="small font-mono">${range}</td>
+                        <td class="text-center fw-bold font-mono text-primary">${curr.toLocaleString()}</td>
+                        <td class="text-end">${trend}</td>
+                    </tr>`;
+            }).join(''));
+        }
+
+        function updateKpis(ictData, fctData, summaries) {
+            const today = getLocalDateStr();
+            const sumOutput = list => list.reduce((acc, x) => acc + (parseInt(x.count, 10) || 0), 0);
+            $('#kpiIctOutput').text(sumOutput(ictData).toLocaleString());
+            $('#kpiFctOutput').text(sumOutput(fctData).toLocaleString());
+
+            const calcTodayYield = op => {
+                const rows = summaries.filter(s => s.operation === op && s.date === today);
+                const pass = rows.reduce((a, r) => a + (r.finalPass || 0), 0);
+                const fail = rows.reduce((a, r) => a + (r.fail || 0), 0);
+                const total = pass + fail;
+                return total > 0 ? ((pass / total) * 100).toFixed(1) + '%' : '0.0%';
+            };
+
+            $('#kpiIctYield').text(calcTodayYield('ICT'));
+            $('#kpiFctYield').text(calcTodayYield('FCT'));
+        }
+
+        function updateSummaryTables(summaries) {
+            const today = getLocalDateStr();
+
+            const renderTable = (data, selector) => {
+                if (!data || data.length === 0) {
+                    $(selector).html('<tr><td colspan="7" class="text-center py-4 text-muted small">No records found</td></tr>');
+                    return;
+                }
+                const html = data.map(row => {
+                    const passFPY = row.pass || 0;
+                    const fail = row.fail || 0;
+                    const finalPass = row.finalPass || 0;
+                    const total = fail + finalPass;
+                    const fpyVal = total > 0 ? ((passFPY / total) * 100).toFixed(1) : '0.0';
+                    const finalYieldVal = total > 0 ? ((finalPass / total) * 100).toFixed(1) : '0.0';
+                    const ppmVal = total > 0 ? Math.round((fail / total) * 1000000) : 0;
+                    const isToday = row.date === today;
+
+                    return `
+                        <tr class="${isToday ? 'bg-today' : ''}">
+                            <td class="ps-3 small font-mono fw-semibold">
+                                ${isToday ? '<span class="badge bg-primary me-1">TODAY</span>' : ''}${escapeHtml(row.date)}
+                            </td>
+                            <td>
+                                <button type="button" class="btn btn-link p-0 clickable-rwo font-mono"
+                                    data-rwo="${escapeHtml(row.rwo)}" data-op="${escapeHtml(row.operation)}" data-date="${escapeHtml(row.date)}"
+                                    onclick="showRwoDetail(this.dataset.rwo, this.dataset.op, this.dataset.date)">
+                                    ${escapeHtml(row.rwo)}
+                                </button>
+                            </td>
+                            <td class="text-center text-success fw-bold font-mono">${finalPass.toLocaleString()}</td>
+                            <td class="text-center font-mono ${fail > 0 ? 'clickable-fail' : ''}"
+                                data-rwo="${escapeHtml(row.rwo)}" data-op="${escapeHtml(row.operation)}" data-date="${escapeHtml(row.date)}"
+                                ${fail > 0 ? 'onclick="showFailDetail(this.dataset.rwo, this.dataset.op, this.dataset.date)"' : ''}>
+                                ${fail.toLocaleString()}
+                            </td>
+                            <td class="text-center">
+                                <span class="yield-badge ${parseFloat(fpyVal) >= 98 ? 'bg-success text-white' : 'bg-warning text-dark'}">${fpyVal}%</span>
+                            </td>
+                            <td class="text-center">
+                                <span class="yield-badge bg-info text-white">${finalYieldVal}%</span>
+                            </td>
+                            <td class="text-center font-mono fw-bold ${ppmVal > 1000 ? 'text-danger' : ''}">
+                                ${ppmVal.toLocaleString()}
+                            </td>
+                        </tr>`;
+                }).join('');
+                $(selector).html(html);
+            };
+
+            renderTable(summaries.filter(s => s.operation === 'ICT'), '#tableSummaryICT tbody');
+            renderTable(summaries.filter(s => s.operation === 'FCT'), '#tableSummaryFCT tbody');
+        }
+
+        function filterSummaryTable(tableId, query) {
+            const q = (query || '').toLowerCase();
+            $(`#${tableId} tbody tr`).each(function () {
+                $(this).toggle($(this).text().toLowerCase().includes(q));
+            });
+        }
+
+        function toggleManualModelForm() {
+            $('#manualModelForm').slideToggle(180);
+        }
+
+        async function submitManualModel() {
+            const model = $('#txtNewModelName').val().trim();
+            const desc = $('#txtNewModelDesc').val().trim();
+            if (!model || !desc) {
+                showToast('Please fill both Model Name and Description.', 'warning');
+                return;
+            }
+            try {
+                await $.ajax({
+                    url: '@Url.Action("SaveProjectModel", "Home")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ modelName: model, description: desc })
+                });
+                showToast('Project model saved successfully.');
+                $('#manualModelForm').hide();
+                $('#lblProjectModel').text(model);
+                $('#lblProjectDesc').text(desc);
+            } catch {
+                showToast('Failed to save project model.', 'error');
+            }
+        }
+
+        function showRwoDetail(rwo, op, date) {
+            $('#modalTitle').text(`Test History: ${rwo} (${op})`);
+            $('#lblProjectModel').text('Loading...');
+            $('#lblProjectDesc').text('Loading...');
+            $('#manualModelForm').hide();
+            $('#txtNewModelName').val('');
+            $('#txtNewModelDesc').val('');
+            $('#tableDetailRWO tbody').html('<tr><td colspan="5" class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></td></tr>');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('rwoDetailModal')).show();
+
+            $.get('@Url.Action("GetRwoDetail", "Home")', { rwo, operation: op, date }, function (data) {
+                if (data && data.length > 0) {
+                    const first = data[0];
+                    if (!first.modelName) {
+                        $('#lblProjectModel').html('<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Not Registered</span>');
+                        $('#lblProjectDesc').text('Click Register Model to link this product.');
+                    } else {
+                        $('#lblProjectModel').text(first.modelName);
+                        $('#lblProjectDesc').text(first.description || '-');
+                    }
+
+                    $('#tableDetailRWO tbody').html(data.map(d => `
+                        <tr>
+                            <td class="ps-3 fw-bold font-mono">${escapeHtml(d.serialNumber)}</td>
+                            <td class="font-mono text-muted">${escapeHtml(d.timePosted)}</td>
+                            <td class="text-center">${formatTestBadge(d.firstTest)}</td>
+                            <td class="text-center">${formatTestBadge(d.secondTest)}</td>
+                            <td class="text-center">${formatTestBadge(d.thirdTest)}</td>
+                        </tr>`).join(''));
+                } else {
+                    $('#lblProjectModel').text('-');
+                    $('#lblProjectDesc').text('-');
+                    $('#tableDetailRWO tbody').html('<tr><td colspan="5" class="text-center py-3 text-muted">No records found</td></tr>');
+                }
+            }).fail(() => showToast('Failed to load RWO details.', 'error'));
+        }
+
+        function formatTestBadge(status) {
+            if (!status || status === 'OTHER' || status === '-') return '<span class="text-muted">-</span>';
+            return status === 'PASS'
+                ? '<span class="badge bg-success bg-opacity-10 text-success"><i class="bi bi-check-circle-fill me-1"></i>PASS</span>'
+                : '<span class="badge bg-danger bg-opacity-10 text-danger"><i class="bi bi-x-circle-fill me-1"></i>FAIL</span>';
+        }
+
+        function showFailDetail(rwo, op, date) {
+            $('#failModalTitle').text(`Root Cause Analysis: ${rwo} (${op})`);
+            $('#tableFailDetail tbody').html('<tr><td colspan="4" class="text-center py-4"><div class="spinner-border text-danger"></div></td></tr>');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('failDetailModal')).show();
+
+            $.get('@Url.Action("GetFailureDetails", "Home")', { rwo, operation: op, date }, function (data) {
+                if (!data || data.length === 0) {
+                    $('#tableFailDetail tbody').html('<tr><td colspan="4" class="text-center py-3 text-muted">No failure records found.</td></tr>');
+                    return;
+                }
+                $('#tableFailDetail tbody').html(data.map((d, idx) => `
+                    <tr>
+                        <td class="ps-3 fw-bold font-mono">${escapeHtml(d.serialNumber)}</td>
+                        <td><span class="badge bg-secondary">${escapeHtml(d.operator)}</span></td>
+                        <td class="text-muted font-mono">${escapeHtml(d.timePosted)}</td>
+                        <td class="pe-3">
+                            <div class="input-group input-group-sm">
+                                <input type="text" id="remark-input-${idx}" class="form-control" placeholder="Enter root cause..." value="${escapeHtml(d.remarks || '')}" />
+                                <button class="btn btn-danger"
+                                    data-idx="${idx}" data-sn="${escapeHtml(d.serialNumber)}" data-rwo="${escapeHtml(rwo)}" data-op="${escapeHtml(op)}" data-operator="${escapeHtml(d.operator)}"
+                                    onclick="saveRemark(this)">
+                                    <i class="bi bi-save-fill"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`).join(''));
+            }).fail(() => showToast('Failed to load failure records.', 'error'));
+        }
+
+        function saveRemark(btn) {
+            const idx = btn.dataset.idx;
+            const input = document.getElementById(`remark-input-${idx}`);
+            const remarkText = input ? input.value.trim() : '';
+            if (!remarkText) {
+                showToast('Please enter a remark before saving.', 'warning');
+                return;
+            }
+            $.ajax({
+                url: '@Url.Action("SaveFailureRemark", "Home")',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    serialNumber: btn.dataset.sn,
+                    rwo: btn.dataset.rwo,
+                    operation: btn.dataset.op,
+                    remarkText: remarkText,
+                    operatorName: btn.dataset.operator
+                }),
+                success: () => {
+                    input.classList.add('is-valid');
+                    showToast('Root cause remark saved.');
+                },
+                error: () => showToast('Failed to save remark.', 'error')
+            });
+        }
+
+        async function exportToExcel(op) {
+            const date = getLocalDateStr();
+            const selectedRwo = op === 'ICT' ? $('#filterIctRwo').val() : $('#filterFctRwo').val();
+            try {
+                const response = await $.get('@Url.Action("GetExportData", "Home")', { operation: op, date });
+                if (!response || response.length === 0) {
+                    showToast('No data available for export today.', 'warning');
+                    return;
+                }
+                const dataToExport = selectedRwo === 'ALL' ? response : response.filter(d => d.rwo === selectedRwo);
+                const wb = XLSX.utils.book_new();
+                const uniqueRwos = [...new Set(dataToExport.map(d => d.rwo))];
+
+                uniqueRwos.forEach(rwo => {
+                    const rwoData = dataToExport.filter(d => d.rwo === rwo);
+                    const excelRows = rwoData.map(d => ({
+                        'Hour Range': `${String(d.productionHour).padStart(2, '0')}:00 - ${String(d.productionHour + 1).padStart(2, '0')}:00`,
+                        'Total Output': d.totalOutput,
+                        '1st Test': d.firstTest,
+                        '2nd Test': d.secondTest,
+                        '3rd Test': d.thirdTest,
+                        'Fail': d.failCount,
+                        'Remarks': d.hourlyRemarks || ''
+                    }));
+                    const ws = XLSX.utils.json_to_sheet([]);
+                    XLSX.utils.sheet_add_aoa(ws, [
+                        [`PRODUCTION REPORT: ${op} STATION`],
+                        [`RWO: ${rwo}`],
+                        [`Date: ${date}`],
+                        ['']
+                    ], { origin: 'A1' });
+                    XLSX.utils.sheet_add_json(ws, excelRows, { origin: 'A5' });
+                    ws['!cols'] = [{ wch: 20 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 48 }];
+                    XLSX.utils.book_append_sheet(wb, ws, rwo.substring(0, 31));
+                });
+
+                XLSX.writeFile(wb, `ICTFCT_Report_${op}_${selectedRwo}_${date}.xlsx`);
+                showToast(`Exported ${op} report to Excel.`);
+            } catch {
+                showToast('Excel export failed.', 'error');
+            }
+        }
+
+        function updateDisplay() {
+            return $.get('@Url.Action("GetDailyTracking", "Home")', function (res) {
+                const ictReport = res.hourlyReports?.find(x => x.operation === 'ICT');
+                const fctReport = res.hourlyReports?.find(x => x.operation === 'FCT');
+                rawIctData = ictReport ? ictReport.data : [];
+                rawFctData = fctReport ? fctReport.data : [];
+
+                populateFilter(rawIctData, 'filterIctRwo');
+                populateFilter(rawFctData, 'filterFctRwo');
+                refreshIctChart();
+                refreshFctChart();
+                updateKpis(rawIctData, rawFctData, res.rwoSummaries || []);
+                updateSummaryTables(res.rwoSummaries || []);
+
+                if (res.annualSummaries && res.annualSummaries.length > 0) {
+                    annualChart.data.labels = res.annualSummaries.map(x => x.monthName);
+                    annualChart.data.datasets[0].data = res.annualSummaries.map(x => x.ictAvgYield);
+                    annualChart.data.datasets[1].data = res.annualSummaries.map(x => x.fctAvgYield);
+                    annualChart.update();
+                }
+
+                $('#lastRefresh').text('Synced ' + new Date().toLocaleTimeString('en-GB', { hour12: false }));
+            }).fail(() => {
+                $('#lastRefresh').text('Sync failed');
+            });
+        }
+
+        function manualRefresh() {
+            const btn = $('#btnRefreshNow');
+            btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Syncing');
+            updateDisplay().always(() => {
+                btn.prop('disabled', false).html('<i class="bi bi-arrow-clockwise me-1"></i> Refresh');
+            });
+        }
+
+        $(document).ready(() => {
+            initCharts();
+            updateDisplay();
+            setInterval(updateDisplay, 60000);
+        });
+    </script>
+}

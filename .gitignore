@@ -1,0 +1,49 @@
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+*.log
+
+# IDE caches
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+.idea/
+.config/
+
+# Local secrets & publish profiles
+Properties/PublishProfiles/
+*.pubxml
+*.pubxml.user
+appsettings.Local.json
+appsettings.Production.json
+.env
+.env.*
+*.pfx
+*.key
+*.pem
+
+# OS & packages
+.DS_Store
+Thumbs.db
+*.nupkg
+packages/
+node_modules/
